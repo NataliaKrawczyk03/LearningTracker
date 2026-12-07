@@ -9,9 +9,7 @@ DEFAULT_JWT_SECRET = "dev-secret-change-me-local-development-only"
 class Settings(BaseSettings):
     """Read from env vars (and backend/.env locally). Defaults are for local development."""
 
-    model_config = SettingsConfigDict(
-        env_file=".env", env_ignore_empty=True, extra="ignore"
-    )
+    model_config = SettingsConfigDict(env_file=".env", env_ignore_empty=True, extra="ignore")
 
     database_url: str = "sqlite:///./dev.db"
     jwt_secret: str = DEFAULT_JWT_SECRET
@@ -20,9 +18,7 @@ class Settings(BaseSettings):
 
     @property
     def cors_origins_list(self) -> list[str]:
-        return [
-            origin.strip() for origin in self.cors_origins.split(",") if origin.strip()
-        ]
+        return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
 
     @property
     def sqlalchemy_url(self) -> str:

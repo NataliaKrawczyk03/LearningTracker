@@ -17,9 +17,7 @@ def test_defaults_work_without_env(monkeypatch):
 
 def test_reads_env_and_splits_cors_origins(monkeypatch):
     monkeypatch.setenv("JWT_SECRET", "s3cret")
-    monkeypatch.setenv(
-        "CORS_ORIGINS", "http://localhost:5173, https://nataliakrawczyk03.github.io"
-    )
+    monkeypatch.setenv("CORS_ORIGINS", "http://localhost:5173, https://nataliakrawczyk03.github.io")
 
     settings = Settings(_env_file=None)
 

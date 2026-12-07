@@ -1,63 +1,78 @@
 # Contributing Guide
- 
-## Nazwy gałęzi
- 
-Format: `<typ>/<ID-zadania>-<krotki-opis>`
- 
-- `feature/PROJ-123-logowanie-uzytkownika`
-- `fix/PROJ-456-blad-walidacji-formularza`
-- `chore/PROJ-789-aktualizacja-zaleznosci`
-Typy: `feature`, `fix`, `chore`, `docs`, `refactor`, `test`.
-Opis pisz małymi literami, bez polskich znaków, słowa łącz myślnikami.
- 
-## Pull Request
- 
-- Tytuł PR musi zaczynać się od identyfikatora zadania, np. `PROJ-123: Dodaj logowanie użytkownika`.
-- Uzupełnij szablon PR (zadanie, co zmienia, jak sprawdzić, checklista „Zaliczone, gdy”).
-- PR powinien być mały i dotyczyć jednego zadania.
-## Review i merge
- 
-- Wymagany jest **minimum 1 review od innej osoby** niż autor PR.
-- Wszystkie uwagi muszą być rozwiązane, a testy i lint przechodzą w CI.
-- PR scalamy wyłącznie przez **squash merge**. Tytuł commita po squashu = tytuł PR (z ID zadania).
-- Po scaleniu usuń gałąź.
-## Uruchamianie testów i lintu
- 
+
+## Branch names
+
+Format: `<type>/<task-ID>-<short-description>`
+
+Task IDs look like `S1-M1`.
+
+- `feature/S2-K2-entries-crud`
+- `fix/S1-M1-form-validation-error`
+- `chore/S1-T1-update-dependencies`
+
+Types: `feature`, `fix`, `chore`, `docs`, `refactor`, `test`.
+Write the description in lowercase English, without diacritics, with words separated by hyphens.
+
+## Pull requests
+
+- The PR title must start with the task ID, e.g. `S2-K2: Add entries CRUD`.
+- Fill in the PR template (task, description of changes, verification steps, acceptance criteria checklist).
+- Keep each PR small and limited to a single task.
+
+## Review and merge
+
+- At least **1 review from someone other than the PR author** is required.
+- All review comments must be resolved, and all CI checks must pass.
+- PRs are merged using **squash merge** only. The squash commit title must match the PR title (including the task ID).
+- Delete the branch after merging.
+
+## Running tests and checks
+
 ### Backend (Python)
- 
+
 ```bash
-# instalacja zależności (w tym grupy dev: pytest, httpx, ruff)
+cd backend
+
+# install dependencies (including the dev group: pytest, httpx, ruff)
 uv sync
- 
-# testy
+
+# tests
 uv run pytest
- 
-# lint i formatowanie (ruff, konfiguracja w pyproject.toml)
+
+# linting and formatting (Ruff, configured in pyproject.toml)
 uv run ruff check .              # lint
-uv run ruff check . --fix        # lint z automatycznymi poprawkami
-uv run ruff format .             # formatowanie
-uv run ruff format . --check     # sprawdzenie formatowania bez zmian (jak w CI)
+uv run ruff check . --fix        # lint with automatic fixes
+uv run ruff format .             # format
+uv run ruff format --check .     # check formatting without changing files (as in CI)
 ```
- 
-Konfiguracja ruff: długość linii 100, reguły `E`, `F`, `I`, `UP`, `B`.
- 
+
+Ruff configuration: line length 100, rule sets `E`, `F`, `I`, `UP`, `B`.
+
 ### Frontend
- 
+
 ```bash
 cd frontend
+
+# install dependencies
 npm ci
- 
-# testy
-npm test
- 
+
 # lint
 npm run lint
+
+# type check
+npm run typecheck
+
+# tests
+npm test
+
+# build
+npm run build
 ```
- 
-> Uwaga: ścieżki i nazwy skryptów dostosuj do faktycznej struktury repozytorium.
- 
-## Przed otwarciem PR
- 
-1. `uv run ruff check . && uv run ruff format . --check`
-2. `uv run pytest`
-3. `cd frontend && npm run lint && npm test`
+
+## Before opening a PR
+
+Run these commands from the repository root:
+
+1. `(cd backend && uv run ruff check . && uv run ruff format --check .)`
+2. `(cd backend && uv run pytest)`
+3. `(cd frontend && npm run lint && npm run typecheck && npm test && npm run build)`
