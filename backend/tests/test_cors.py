@@ -17,9 +17,7 @@ def _preflight(origin):
     )
 
 
-@pytest.mark.parametrize(
-    "origin", ["http://localhost:5173", "https://nataliakrawczyk03.github.io"]
-)
+@pytest.mark.parametrize("origin", ["http://localhost:5173", "https://nataliakrawczyk03.github.io"])
 def test_frontend_origins_allowed(origin):
     r = _preflight(origin)
     assert r.status_code == 200
