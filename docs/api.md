@@ -1,0 +1,555 @@
+# LearningTracker API – proposed endpoints
+
+Proposal based on the database structure (`users`, `lists`, `tasks`, `study_days`). All paths use the `/api` prefix.
+
+## Conventions
+
+- Prefix: `/api`
+- Format: JSON, field names in snake_case.
+- Dates: `YYYY-MM-DD` (`created_at`, `study_date`). Exception: `completed_at` also contains a time, so it is ISO 8601 with the `Europe/Warsaw` offset, e.g. `2026-12-06T18:30:00+01:00`.
+- Minutes: always integers.
+- Authentication: `Authorization: Bearer <access_token>` header. Endpoints marked "Auth: yes" return 401 without a valid token.
+- Each user sees only their own resources. A resource belonging to another user returns **404** (we do not reveal that it exists).
+- `user_id` always comes from the token, never from the request body.
+- `remaining_minutes` is not a column – the backend computes `planned_minutes - spent_minutes`.
+- The study day is determined in the `Europe/Warsaw` timezone.
+- The `detail` error messages are in Polish (project convention); they are shown as-is in the examples below.
+
+### Error format
+
+Codes 400, 401, 404, 409:
+
+```json
+{"detail": "Tekst błędu po polsku."}
+```
+
+Code 422 (validation, default FastAPI format):
+
+```json
+{
+  "detail": [
+    {
+      "type": "missing",
+      "loc": ["body", "title"],
+      "msg": "Field required",
+      "input": {}
+    }
+  ]
+}
+```
+
+In the descriptions below, 422 only lists what is being validated.
+
+### Overview
+
+| Method | Path | Auth | Description |
+|---|---|---|---|
+| POST | `/api/auth/register` | no | Register |
+| POST | `/api/auth/login` | no | Log in |
+| GET | `/api/users/me` | yes | Current user's data |
+| PATCH | `/api/users/me` | yes | Update first and last name |
+| DELETE | `/api/users/me` | yes | Delete account |
+| POST | `/api/lists` | yes | Create a list |
+| GET | `/api/lists` | yes | List the user's lists |
+| GET | `/api/lists/{list_id}` | yes | List details |
+| PATCH | `/api/lists/{list_id}` | yes | Edit a list |
+| DELETE | `/api/lists/{list_id}` | yes | Delete a list |
+| POST | `/api/tasks` | yes | Create a task |
+| GET | `/api/tasks` | yes | List tasks (filters) |
+| GET | `/api/tasks/{task_id}` | yes | Task details |
+| PATCH | `/api/tasks/{task_id}` | yes | Edit a task |
+| POST | `/api/tasks/{task_id}/time` | yes | Add study time |
+| POST | `/api/tasks/{task_id}/complete` | yes | Complete a task |
+| DELETE | `/api/tasks/{task_id}` | yes | Delete a task |
+| POST | `/api/study-days` | yes | Record today as a study day |
+| GET | `/api/study-days` | yes | Study days in a date range |
+| GET | `/api/study-days/streak` | yes | Current streak |
+
+---
+
+## Auth and users
+
+### POST `/api/auth/register`
+
+Auth: no. Creates an account (`active = true`). The password is hashed; `password_hash` is never returned.
+
+Body:
+
+```json
+{
+  "email": "anna@example.com",
+  "name": "Anna",
+  "last_name": "Kowalska",
+  "password": "TajneHaslo123"
+}
+```
+
+Response **201**:
+
+```json
+{
+  "id": 1,
+  "email": "anna@example.com",
+  "name": "Anna",
+  "last_name": "Kowalska",
+  "active": true,
+  "created_at": "2026-12-06"
+}
+```
+
+Errors:
+- **409** `{"detail": "Użytkownik z takim adresem e-mail już istnieje."}`
+- **422** – invalid email, missing field, password shorter than 8 characters.
+
+### POST `/api/auth/login`
+
+Auth: no.
+
+Body:
+
+```json
+{
+  "email": "anna@example.com",
+  "password": "TajneHaslo123"
+}
+```
+
+Response **200**:
+
+```json
+{
+  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "token_type": "bearer"
+}
+```
+
+Errors:
+- **401** `{"detail": "Nieprawidłowy e-mail lub hasło."}`
+- **401** `{"detail": "Konto jest nieaktywne."}`
+- **422** – missing or invalid fields.
+
+### GET `/api/users/me`
+
+Auth: yes. No body.
+
+Response **200**:
+
+```json
+{
+  "id": 1,
+  "email": "anna@example.com",
+  "name": "Anna",
+  "last_name": "Kowalska",
+  "active": true,
+  "created_at": "2026-12-06"
+}
+```
+
+Errors:
+- **401** `{"detail": "Wymagane logowanie."}`
+- **401** `{"detail": "Konto jest nieaktywne."}`
+
+### PATCH `/api/users/me`
+
+Auth: yes. Partial update; all fields optional (email and password are out of scope for this endpoint).
+
+Body:
+
+```json
+{
+  "name": "Joanna",
+  "last_name": "Nowak"
+}
+```
+
+Response **200**: user object as in `GET /users/me`.
+
+Errors:
+- **401** `{"detail": "Wymagane logowanie."}`
+- **422** – empty `name` or `last_name`, field outside the schema.
+
+### DELETE `/api/users/me`
+
+Auth: yes. Deletes the account together with its lists, tasks and study days (cascade).
+
+Response **204** (no body).
+
+Errors:
+- **401** `{"detail": "Wymagane logowanie."}`
+
+---
+
+## Lists
+
+List object:
+
+```json
+{
+  "id": 3,
+  "title": "Programowanie C++",
+  "description": "Kurs od podstaw",
+  "created_at": "2026-12-06"
+}
+```
+
+### POST `/api/lists`
+
+Auth: yes.
+
+Body (`description` optional):
+
+```json
+{
+  "title": "Programowanie C++",
+  "description": "Kurs od podstaw"
+}
+```
+
+Response **201**: list object.
+
+Errors:
+- **401** `{"detail": "Wymagane logowanie."}`
+- **422** – missing or empty `title`.
+
+### GET `/api/lists`
+
+Auth: yes. Returns all lists of the logged-in user (newest first).
+
+Response **200**:
+
+```json
+[
+  {
+    "id": 3,
+    "title": "Programowanie C++",
+    "description": "Kurs od podstaw",
+    "created_at": "2026-12-06"
+  },
+  {
+    "id": 2,
+    "title": "Język angielski",
+    "description": null,
+    "created_at": "2026-12-01"
+  }
+]
+```
+
+Errors:
+- **401** `{"detail": "Wymagane logowanie."}`
+
+### GET `/api/lists/{list_id}`
+
+Auth: yes.
+
+Response **200**: list object.
+
+Errors:
+- **401** `{"detail": "Wymagane logowanie."}`
+- **404** `{"detail": "Nie znaleziono listy."}`
+- **422** – `list_id` is not an integer.
+
+### PATCH `/api/lists/{list_id}`
+
+Auth: yes. Partial update.
+
+Body:
+
+```json
+{
+  "title": "C++ – zaawansowany",
+  "description": null
+}
+```
+
+Response **200**: updated list object.
+
+Errors:
+- **401** `{"detail": "Wymagane logowanie."}`
+- **404** `{"detail": "Nie znaleziono listy."}`
+- **422** – empty `title`, wrong field type.
+
+### DELETE `/api/lists/{list_id}`
+
+Auth: yes. Tasks from this list are **not deleted** – their `list_id` becomes `NULL`.
+
+Response **204** (no body).
+
+Errors:
+- **401** `{"detail": "Wymagane logowanie."}`
+- **404** `{"detail": "Nie znaleziono listy."}`
+
+---
+
+## Tasks
+
+Task object:
+
+```json
+{
+  "id": 12,
+  "list_id": 3,
+  "title": "Przeczytać rozdział 3",
+  "planned_minutes": 45,
+  "spent_minutes": 20,
+  "remaining_minutes": 25,
+  "status": "in_progress",
+  "completed_at": null,
+  "created_at": "2026-12-06"
+}
+```
+
+`status`: `todo`, `in_progress`, `done`. `list_id` and `completed_at` can be `null`.
+
+### POST `/api/tasks`
+
+Auth: yes. A new task has `status = "todo"` and `spent_minutes = 0`. `list_id` is optional (a task may belong to no list).
+
+Body:
+
+```json
+{
+  "title": "Przeczytać rozdział 3",
+  "list_id": 3,
+  "planned_minutes": 45
+}
+```
+
+Response **201**:
+
+```json
+{
+  "id": 12,
+  "list_id": 3,
+  "title": "Przeczytać rozdział 3",
+  "planned_minutes": 45,
+  "spent_minutes": 0,
+  "remaining_minutes": 45,
+  "status": "todo",
+  "completed_at": null,
+  "created_at": "2026-12-06"
+}
+```
+
+Errors:
+- **401** `{"detail": "Wymagane logowanie."}`
+- **404** `{"detail": "Nie znaleziono listy."}` – the list does not exist or belongs to someone else.
+- **422** – missing `title`, `planned_minutes` negative or not an integer.
+
+### GET `/api/tasks`
+
+Auth: yes. Query parameters (all optional):
+
+| Parameter | Description |
+|---|---|
+| `status` | `todo`, `in_progress` or `done` |
+| `list_id` | only tasks from the given list |
+| `no_list` | `true` – only tasks without a list |
+
+Example: `GET /api/tasks?status=in_progress&list_id=3`
+
+Response **200**:
+
+```json
+[
+  {
+    "id": 12,
+    "list_id": 3,
+    "title": "Przeczytać rozdział 3",
+    "planned_minutes": 45,
+    "spent_minutes": 20,
+    "remaining_minutes": 25,
+    "status": "in_progress",
+    "completed_at": null,
+    "created_at": "2026-12-06"
+  }
+]
+```
+
+Errors:
+- **400** `{"detail": "Nie można łączyć parametrów list_id i no_list."}`
+- **401** `{"detail": "Wymagane logowanie."}`
+- **422** – unknown `status` value, `list_id` is not a number.
+
+### GET `/api/tasks/{task_id}`
+
+Auth: yes.
+
+Response **200**: task object.
+
+Errors:
+- **401** `{"detail": "Wymagane logowanie."}`
+- **404** `{"detail": "Nie znaleziono zadania."}`
+- **422** – `task_id` is not an integer.
+
+### PATCH `/api/tasks/{task_id}`
+
+Auth: yes. Partial update of: `title`, `list_id` (`null` detaches from the list), `planned_minutes`, `status`. `spent_minutes` is not edited directly – use `POST /tasks/{task_id}/time`. Completing a task is done via `POST /tasks/{task_id}/complete`.
+
+Body:
+
+```json
+{
+  "title": "Przeczytać rozdział 3 i 4",
+  "planned_minutes": 90,
+  "list_id": null,
+  "status": "in_progress"
+}
+```
+
+Response **200**: updated task object.
+
+Errors:
+- **400** `{"detail": "Status done ustawia się przez endpoint complete."}` – attempt to set `status = "done"` via PATCH.
+- **401** `{"detail": "Wymagane logowanie."}`
+- **404** `{"detail": "Nie znaleziono zadania."}`
+- **404** `{"detail": "Nie znaleziono listy."}` – the given `list_id` does not exist or does not belong to the user.
+- **422** – negative minutes, unknown `status`.
+
+### POST `/api/tasks/{task_id}/time`
+
+Auth: yes. Increases `spent_minutes` by the given value. If the task had `status = "todo"`, it changes to `in_progress`. It also records today as a study day (`ON CONFLICT DO NOTHING`, date in `Europe/Warsaw`).
+
+Body:
+
+```json
+{
+  "minutes": 25
+}
+```
+
+Response **200**:
+
+```json
+{
+  "id": 12,
+  "list_id": 3,
+  "title": "Przeczytać rozdział 3",
+  "planned_minutes": 45,
+  "spent_minutes": 45,
+  "remaining_minutes": 0,
+  "status": "in_progress",
+  "completed_at": null,
+  "created_at": "2026-12-06"
+}
+```
+
+Errors:
+- **400** `{"detail": "Nie można dodawać czasu do ukończonego zadania."}`
+- **401** `{"detail": "Wymagane logowanie."}`
+- **404** `{"detail": "Nie znaleziono zadania."}`
+- **422** – `minutes` missing, `<= 0`, or not an integer.
+
+### POST `/api/tasks/{task_id}/complete`
+
+Auth: yes. No body. Sets `status = "done"` and `completed_at` to the current time.
+
+Response **200**:
+
+```json
+{
+  "id": 12,
+  "list_id": 3,
+  "title": "Przeczytać rozdział 3",
+  "planned_minutes": 45,
+  "spent_minutes": 45,
+  "remaining_minutes": 0,
+  "status": "done",
+  "completed_at": "2026-12-06T18:30:00+01:00",
+  "created_at": "2026-12-06"
+}
+```
+
+Errors:
+- **401** `{"detail": "Wymagane logowanie."}`
+- **404** `{"detail": "Nie znaleziono zadania."}`
+- **409** `{"detail": "Zadanie jest już ukończone."}`
+
+### DELETE `/api/tasks/{task_id}`
+
+Auth: yes.
+
+Response **204** (no body).
+
+Errors:
+- **401** `{"detail": "Wymagane logowanie."}`
+- **404** `{"detail": "Nie znaleziono zadania."}`
+
+---
+
+## Study days and streak
+
+Study day object:
+
+```json
+{
+  "id": 40,
+  "study_date": "2026-12-06"
+}
+```
+
+### POST `/api/study-days`
+
+Auth: yes. Records **today** as a study day (the date is determined by the backend in `Europe/Warsaw`; the client does not send it). Idempotent thanks to `UNIQUE (user_id, study_date)` and `ON CONFLICT DO NOTHING`. No body.
+
+Response **201** – the day was recorded:
+
+```json
+{
+  "id": 40,
+  "study_date": "2026-12-06"
+}
+```
+
+Response **200** – the day was already recorded (same format).
+
+Errors:
+- **401** `{"detail": "Wymagane logowanie."}`
+
+### GET `/api/study-days`
+
+Auth: yes. Query parameters (optional): `date_from`, `date_to` in `YYYY-MM-DD` format. Results ascending by date.
+
+Example: `GET /api/study-days?date_from=2026-12-01&date_to=2026-12-31`
+
+Response **200**:
+
+```json
+[
+  {"id": 38, "study_date": "2026-12-04"},
+  {"id": 39, "study_date": "2026-12-05"},
+  {"id": 40, "study_date": "2026-12-06"}
+]
+```
+
+Errors:
+- **400** `{"detail": "Data początkowa nie może być późniejsza niż końcowa."}`
+- **401** `{"detail": "Wymagane logowanie."}`
+- **422** – date in the wrong format.
+
+### GET `/api/study-days/streak`
+
+Auth: yes. The streak is computed on the fly from `study_days`, going back day by day from today (or from yesterday if the user has not studied yet today).
+
+Response **200**:
+
+```json
+{
+  "current_streak": 3,
+  "studied_today": true,
+  "last_study_date": "2026-12-06"
+}
+```
+
+With no study days: `{"current_streak": 0, "studied_today": false, "last_study_date": null}`.
+
+Errors:
+- **401** `{"detail": "Wymagane logowanie."}`
+
+---
+
+## Assumptions to confirm
+
+1. **What counts as a study day** (open question from the database description): in this proposal a day is recorded automatically when time is added (`POST /tasks/{task_id}/time`) and manually via `POST /study-days`. If you decide otherwise (e.g. completing a task also counts), only the backend logic changes.
+2. **User role** (`user` / `admin`): not included. If you add a `role` column, admin endpoints (e.g. blocking an account via `active`) and a **403** code will be needed.
+3. **Authentication**: a JWT Bearer token is assumed; it can be swapped for sessions/cookies without affecting the rest of this document.
+4. **Overtime**: `remaining_minutes` can be negative when `spent_minutes > planned_minutes` (the backend computes the plain difference). If you prefer `max(0, ...)`, to be decided.
