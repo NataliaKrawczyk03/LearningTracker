@@ -386,7 +386,7 @@ Errors:
 
 ### PATCH `/api/tasks/{task_id}`
 
-Auth: yes. Partial update of: `title`, `list_id` (`null` detaches from the list), `planned_minutes`, `status`. `spent_minutes` is not edited directly – use `POST /tasks/{task_id}/time`. Completing a task is done via `POST /tasks/{task_id}/complete`.
+Auth: yes. Partial update of: `title`, `list_id` (`null` detaches from the list), `planned_minutes`, `status`. `spent_minutes` is not edited directly – use `POST /tasks/{task_id}/time`. Completing a task is done via `POST /tasks/{task_id}/complete`. Setting `status` of a done task back to `todo` or `in_progress` reopens it and clears `completed_at`.
 
 Body:
 
@@ -410,7 +410,7 @@ Errors:
 
 ### POST `/api/tasks/{task_id}/time`
 
-Auth: yes. Increases `spent_minutes` by the given value. If the task had `status = "todo"`, it changes to `in_progress`. It also records today as a study day (`ON CONFLICT DO NOTHING`, date in `Europe/Warsaw`).
+Auth: yes. Increases `spent_minutes` by the given value. If the task had `status = "todo"`, it changes to `in_progress`. It also records today as a study day and adds the minutes to `study_days.minutes` (one upsert on `UNIQUE (user_id, study_date)`, date in `Europe/Warsaw`).
 
 Body:
 
@@ -555,4 +555,4 @@ Errors:
 1. **What counts as a study day** (open question from the database description): in this proposal a day is recorded automatically when time is added (`POST /tasks/{task_id}/time`) and manually via `POST /study-days`. If you decide otherwise (e.g. completing a task also counts), only the backend logic changes.
 2. **User role** (`user` / `admin`): not included. If you add a `role` column, admin endpoints (e.g. blocking an account via `active`) and a **403** code will be needed.
 3. **Authentication**: a JWT Bearer token is assumed; it can be swapped for sessions/cookies without affecting the rest of this document.
-4. **Overtime**: `remaining_minutes` can be negative when `spent_minutes > planned_minutes` (the backend computes the plain difference). If you prefer `max(0, ...)`, to be decided.
+4. **Overtime** (decided): `remaining_minutes` is the plain difference, so it is negative when `spent_minutes > planned_minutes`.

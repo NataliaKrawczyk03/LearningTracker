@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import settings
-from app.routers import auth, health
+from app.routers import auth, health, lists, tasks
 
 app = FastAPI(title="LearningTracker API", version="1.0.0")
 
@@ -18,3 +18,5 @@ app.add_middleware(
 app.include_router(health.router)
 app.include_router(auth.auth_router)
 app.include_router(auth.users_router)
+app.include_router(lists.router)
+app.include_router(tasks.router)
