@@ -4,8 +4,11 @@ version = "0.1.0"
 description = "API LearningTracker (FastAPI)"
 requires-python = ">=3.13"
 dependencies = [
+    "alembic>=1.20.1",
     "fastapi",
+    "psycopg[binary]>=3.3.10",
     "pydantic-settings",
+    "sqlmodel>=0.0.50",
     "uvicorn",
 ]
 
