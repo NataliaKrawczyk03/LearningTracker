@@ -1,0 +1,35 @@
+@import "tailwindcss";
+@import "./theme.css";
+@import "./components.css";
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-deep: var(--bg-deep);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-text: var(--text);
+  --color-text-2: var(--text-2);
+  --color-text-3: var(--text-3);
+  --color-ui: var(--ui);
+  --color-ui-hover: var(--ui-hover);
+  --color-ui-soft: var(--ui-soft);
+  --color-on-ui: var(--on-ui);
+  --color-danger: var(--danger);
+  --color-star: var(--star);
+}
+
+@theme {
+  --font-display: "Bricolage Grotesque", system-ui, sans-serif;
+  --font-body: "Inter", system-ui, sans-serif;
+  --font-numbers: "Nunito", system-ui, sans-serif;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+}
+
+@layer base {
+  body { background: oklch(from var(--brand) 0.1 0.01 h); }
+  a { color: var(--ui); }
+  a:hover { color: var(--ui-hover); }
+}

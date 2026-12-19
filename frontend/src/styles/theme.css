@@ -1,0 +1,42 @@
+:root {
+  --brand: #6fcf9c;
+
+  --accent: var(--brand);
+
+  --goal-green: #39ad79;
+  --goal-blue: #488acb;
+  --goal-yellow: #c38824;
+  --goal-pink: #d06091;
+  --goal-purple: #8168be;
+}
+
+.lt {
+  --ui: oklch(from var(--accent) clamp(0.68, l, 0.84) min(c, 0.16) h);
+  --ui-hover: oklch(from var(--ui) calc(l + 0.05) c h);
+  --on-ui: oklch(from var(--accent) 0.2 0.04 h);
+  --ui-soft: oklch(from var(--ui) l c h / 0.16);
+
+  --bg-deep: oklch(from var(--accent) 0.1 0.01 h);
+  --bg: oklch(from var(--accent) 0.14 0.014 h);
+  --surface: oklch(from var(--accent) 0.18 0.016 h);
+  --surface-2: oklch(from var(--accent) 0.23 0.018 h);
+  --line: oklch(from var(--accent) 0.3 0.02 h);
+  --text: oklch(from var(--accent) 0.96 0.008 h);
+  --text-2: oklch(from var(--accent) 0.8 0.014 h);
+  --text-3: oklch(from var(--accent) 0.68 0.014 h);
+
+  --progress-low: oklch(0.7 0.15 35);
+  --progress-mid: oklch(0.82 0.14 85);
+  --progress-done: var(--ui);
+
+  --danger: oklch(0.72 0.15 25);
+  --star: oklch(0.85 0.15 90);
+
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+.lt *, .lt *::before, .lt *::after { box-sizing: border-box; }
+.lt :focus-visible { outline: 2px solid var(--ui); outline-offset: 2px; }
