@@ -75,7 +75,7 @@ describe('mock API: summaries', () => {
 
 describe('mock API: planned days', () => {
   it('a weekday with no planned goal is a rest day and does not break the streak', async () => {
-    await mockApi.login({ login: 'ola', password: 'haslo1234' });
+    await mockApi.login({ email: 'ola@przyklad.pl', password: 'haslo1234' });
     const gapDay = addDays(todayIso(), -2);
     const gapWeekday = weekdayIndex(gapDay) as WeekdayIndex;
     for (const entry of await mockApi.getEntries({ date: gapDay })) await mockApi.deleteEntry(entry.id);
@@ -111,7 +111,7 @@ describe('mock API: planned days', () => {
 
 describe('mock API: passwords', () => {
   it('changes the password only with the right current one', async () => {
-    await mockApi.register({ email: 'zosia@przyklad.pl', login: 'zosia', password: 'pierwsze1', password_repeat: 'pierwsze1' });
+    await mockApi.register({ email: 'zosia@przyklad.pl', name: 'Zosia', last_name: 'Nowak', password: 'pierwsze1', password_repeat: 'pierwsze1' });
     await expectApiError(
       mockApi.changePassword({ current_password: 'zle-haslo', new_password: 'drugie123', new_password_repeat: 'drugie123' }),
       400,

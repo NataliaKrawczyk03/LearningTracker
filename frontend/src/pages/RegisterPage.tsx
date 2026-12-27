@@ -7,7 +7,8 @@ import { invalidClass } from '../lib/styleHelpers';
 
 const FIELDS: { name: keyof RegisterInput; label: string; type: string; autoComplete: string; hint?: string }[] = [
   { name: 'email', label: 'E-mail', type: 'email', autoComplete: 'email' },
-  { name: 'login', label: 'Login', type: 'text', autoComplete: 'username' },
+  { name: 'name', label: 'Imię', type: 'text', autoComplete: 'given-name' },
+  { name: 'last_name', label: 'Nazwisko', type: 'text', autoComplete: 'family-name' },
   { name: 'password', label: 'Hasło', type: 'password', autoComplete: 'new-password', hint: 'co najmniej 8 znaków' },
   { name: 'password_repeat', label: 'Powtórz hasło', type: 'password', autoComplete: 'new-password' },
 ];
@@ -15,7 +16,7 @@ const FIELDS: { name: keyof RegisterInput; label: string; type: string; autoComp
 export function RegisterPage() {
   const { register } = useAuth();
   const navigate = useNavigate();
-  const [form, setForm] = useState<RegisterInput>({ email: '', login: '', password: '', password_repeat: '' });
+  const [form, setForm] = useState<RegisterInput>({ email: '', name: '', last_name: '', password: '', password_repeat: '' });
   const [error, setError] = useState<ApiError | null>(null);
   const [saving, setSaving] = useState(false);
 
