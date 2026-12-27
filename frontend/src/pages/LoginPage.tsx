@@ -10,7 +10,7 @@ export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const [form, setForm] = useState({ login: '', password: '' });
+  const [form, setForm] = useState({ email: '', password: '' });
   const [error, setError] = useState<ApiError | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -32,7 +32,7 @@ export function LoginPage() {
       <form className="card flex w-full max-w-[400px] flex-col gap-4 p-8" onSubmit={handleSubmit} noValidate>
         <div className="mb-2 flex items-center justify-center gap-3"><Brand size={36} /></div>
         <h1 className="text-center text-lg font-semibold">Zaloguj się</h1>
-        {API_MODE === 'mock' && <p className="hint text-center">Tryb próbny: wpisz cokolwiek.</p>}
+        {API_MODE === 'mock' && <p className="hint text-center">Tryb próbny: wpisz dowolny e-mail i hasło.</p>}
         {searchParams.get('haslo') === 'zmienione' && (
           <div className="pill ok rounded-sm px-3 py-2 font-body text-[13px] text-center" role="status">
             Hasło zmienione — zaloguj się nowym.
@@ -40,10 +40,10 @@ export function LoginPage() {
         )}
         <ErrorBox error={error} />
         <div className="field">
-          <label htmlFor="login-user">Login lub e-mail</label>
-          <input id="login-user" className={invalidClass(error, 'login')} autoComplete="username"
-            value={form.login} onChange={(event) => setForm({ ...form, login: event.target.value })} />
-          <FieldError error={error} field="login" />
+          <label htmlFor="login-email">E-mail</label>
+          <input id="login-email" className={invalidClass(error, 'email')} type="email" autoComplete="username"
+            value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} />
+          <FieldError error={error} field="email" />
         </div>
         <div className="field">
           <div className="flex items-baseline justify-between">

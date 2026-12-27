@@ -89,18 +89,23 @@ export interface ResetPasswordInput {
 
 export interface User {
   id: number;
-  login: string;
   email: string;
+  name: string;
+  last_name: string;
+  active: boolean;
+  daily_goal_minutes: number;
+  created_at: IsoDate;
 }
 
 export interface LoginInput {
-  login: string;
+  email: string;
   password: string;
 }
 
 export interface RegisterInput {
   email: string;
-  login: string;
+  name: string;
+  last_name: string;
   password: string;
   password_repeat: string;
 }

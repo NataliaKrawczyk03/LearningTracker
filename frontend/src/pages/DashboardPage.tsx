@@ -54,7 +54,7 @@ export function DashboardPage() {
     <main className="wrap">
       <Stagger as="section" className="flex flex-col items-center gap-2.5 pt-12 pb-9 text-center" interval={0.08}>
         <motion.p variants={fadeUp} className="eyebrow">{formatDayHeading(today)}</motion.p>
-        <motion.h1 variants={fadeUp} className="display text-5xl">Witaj, {user?.login}!</motion.h1>
+        <motion.h1 variants={fadeUp} className="display text-5xl">Witaj, {user?.name}!</motion.h1>
         <motion.p variants={fadeUp} className="text-base text-text-2">
           {heroLine}
           {' · '}seria {streak.data.current} dni z rzędu

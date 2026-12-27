@@ -87,9 +87,9 @@ export function Nav() {
               {user ? (
                 <>
                   <div className="mb-1.5 flex items-center gap-2.5 border-b border-line px-2.5 pt-2 pb-3">
-                    <span className="grid size-8 place-items-center rounded-full bg-ui-soft font-bold text-ui">{user.login.charAt(0).toUpperCase()}</span>
+                    <span className="grid size-8 place-items-center rounded-full bg-ui-soft font-bold text-ui">{user.name.charAt(0).toUpperCase()}</span>
                     <div className="flex flex-col">
-                      <strong>{user.login}</strong>
+                      <strong>{user.name} {user.last_name}</strong>
                       <span className="text-xs text-text-3">{user.email}</span>
                     </div>
                   </div>

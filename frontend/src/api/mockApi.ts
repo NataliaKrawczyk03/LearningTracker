@@ -5,6 +5,7 @@ import type {
   DaySummary, DayTotal, Entry, EntryInput, Goal, GoalInput, IsoDate,
   LearningApi, Streak, User, WeekdayIndex, WeekSummary,
 } from './types';
+import { failIfInvalid, validateLogin, validateRegister } from './validation';
 
 const MOCK_DELAY_MS = 150;
 const wait = () => new Promise((resolve) => setTimeout(resolve, MOCK_DELAY_MS));
@@ -48,6 +49,16 @@ let nextGoalId = goals.length + 1;
 let nextEntryId = entries.length + 1;
 let signedInUser: User | null = null;
 
+const mockUser = (email: string, name: string, lastName: string): User => ({
+  id: 1,
+  email: email.trim().toLowerCase(),
+  name: name.trim(),
+  last_name: lastName.trim(),
+  active: true,
+  daily_goal_minutes: 60,
+  created_at: todayIso(),
+});
+
 const passwords = new Map<string, string>();
 const resetTokens = new Map<string, { email: string; expiresAt: number }>();
 
@@ -73,13 +84,6 @@ const withCount = (goal: Omit<Goal, 'entry_count'>): Goal => ({
   ...goal,
   entry_count: entries.filter((entry) => entry.goal_id === goal.id).length,
 });
-
-function failIfInvalid(problems: Record<string, string | false>) {
-  const detail = Object.entries(problems)
-    .filter((problem): problem is [string, string] => Boolean(problem[1]))
-    .map(([field, message]) => ({ loc: ['body', field], msg: message }));
-  if (detail.length > 0) throw ApiError.fromBody(422, { detail });
-}
 
 function validateGoal(input: GoalInput) {
   failIfInvalid({
@@ -290,25 +294,17 @@ export const mockApi: LearningApi = {
 
   async login(input) {
     await wait();
-    failIfInvalid({
-      login: !input.login.trim() && 'Pole wymagane',
-      password: !input.password && 'Pole wymagane',
-    });
-    signedInUser = { id: 1, login: input.login.trim(), email: `${input.login.trim()}@przyklad.pl` };
+    validateLogin(input);
+    signedInUser = mockUser(input.email, input.email.split('@')[0] ?? '', 'Testowa');
     if (!passwords.has(signedInUser.email)) passwords.set(signedInUser.email, input.password);
     return signedInUser;
   },
 
   async register(input) {
     await wait();
-    failIfInvalid({
-      email: !/^\S+@\S+\.\S+$/.test(input.email) && 'Niepoprawny adres e-mail',
-      login: !input.login.trim() && 'Pole wymagane',
-      password: input.password.length < 8 && 'Co najmniej 8 znaków',
-      password_repeat: input.password !== input.password_repeat && 'Hasła się różnią',
-    });
-    signedInUser = { id: 1, login: input.login.trim(), email: input.email };
-    passwords.set(input.email, input.password);
+    validateRegister(input);
+    signedInUser = mockUser(input.email, input.name, input.last_name);
+    passwords.set(signedInUser.email, input.password);
     return signedInUser;
   },
 
@@ -345,7 +341,7 @@ export const mockApi: LearningApi = {
   async requestPasswordReset(email) {
     await wait();
     const token = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
-    resetTokens.set(token, { email: email.trim(), expiresAt: Date.now() + 30 * 60 * 1000 });
+    resetTokens.set(token, { email: email.trim().toLowerCase(), expiresAt: Date.now() + 30 * 60 * 1000 });
     mockOutbox.lastResetLink = `#/reset-hasla?token=${token}`;
   },
 
