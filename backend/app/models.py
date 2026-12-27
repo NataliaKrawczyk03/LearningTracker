@@ -14,6 +14,8 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    JSON,
+    String,
     Text,
     UniqueConstraint,
     text,
@@ -133,4 +135,54 @@ class StudyDay(SQLModel, table=True):
     study_date: date
     minutes: int = Field(
         default=0, sa_column=Column(Integer, nullable=False, default=0, server_default="0")
+    )
+
+
+class Goal(SQLModel, table=True):
+
+    __tablename__ = "goals"
+    __table_args__ = (
+        Index("idx_goals_user_id", "user_id"),
+        CheckConstraint("length(code) <= 3", name="goals_code_length_check"),
+        CheckConstraint("daily_minutes >= 0", name="goals_daily_minutes_check"),
+        CheckConstraint("weekly_minutes >= 0", name="goals_weekly_minutes_check"),
+    )
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(sa_column=_user_fk())
+    name: str = Field(sa_column=Column(Text, nullable=False))
+    code: str = Field(sa_column=Column(String(3), nullable=False))
+    color: str = Field(sa_column=Column(Text, nullable=False))
+    daily_minutes: int = Field(sa_column=Column(Integer, nullable=False))
+    weekly_minutes: int = Field(sa_column=Column(Integer, nullable=False))
+    days: list[int] = Field(sa_column=Column(JSON, nullable=False))
+    created_at: datetime = Field(default_factory=_now, sa_column=_created_at())
+
+
+class Entry(SQLModel, table=True):
+
+    __tablename__ = "entries"
+    __table_args__ = (
+        CheckConstraint("minutes BETWEEN 1 AND 600", name="entries_minutes_check"),
+        CheckConstraint(
+            "note IS NULL OR length(note) <= 500",
+            name="entries_note_length_check",
+        ),
+        Index("idx_entries_user_date", "user_id", "entry_date"),
+    )
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(sa_column=_user_fk())
+    goal_id: int = Field(
+        sa_column=Column(
+            Integer,
+            ForeignKey("goals.id", ondelete="CASCADE"),
+            nullable=False,
+        )
+    )
+    entry_date: date
+    minutes: int = Field(sa_column=Column(Integer, nullable=False))
+    note: str | None = Field(
+        default=None,
+        sa_column=Column(Text, nullable=True),
     )
