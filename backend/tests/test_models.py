@@ -23,7 +23,7 @@ def _rejected(session, obj):
 
 
 def test_defaults(session, user):
-    task = Task(user_id=user.id, title="Rozdział 3")
+    task = Task(user_id=user.id, title="Chapter 3")
     session.add(task)
     session.commit()
     session.refresh(user)
@@ -33,10 +33,10 @@ def test_defaults(session, user):
 
 
 def test_deleting_list_keeps_its_tasks(session, user):
-    task_list = TaskList(user_id=user.id, title="Angielski")
+    task_list = TaskList(user_id=user.id, title="English")
     session.add(task_list)
     session.commit()
-    task = Task(user_id=user.id, list_id=task_list.id, title="Słówka")
+    task = Task(user_id=user.id, list_id=task_list.id, title="Vocabulary")
     session.add(task)
     session.commit()
 
@@ -47,12 +47,12 @@ def test_deleting_list_keeps_its_tasks(session, user):
 
 
 def test_deleting_user_deletes_everything(session, user):
-    task_list = TaskList(user_id=user.id, title="Angielski")
+    task_list = TaskList(user_id=user.id, title="English")
     session.add(task_list)
     session.commit()
     session.add_all(
         [
-            Task(user_id=user.id, list_id=task_list.id, title="Słówka"),
+            Task(user_id=user.id, list_id=task_list.id, title="Vocabulary"),
             StudyDay(user_id=user.id, study_date=date(2026, 11, 7), minutes=30),
         ]
     )

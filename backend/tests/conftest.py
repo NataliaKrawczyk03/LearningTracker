@@ -4,14 +4,19 @@ They never need DATABASE_URL and never touch Neon.
 """
 
 import os
+from datetime import date
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy.pool import StaticPool
 from sqlmodel import Session, SQLModel, create_engine
 
+from app.clock import get_today
 from app.db import enable_sqlite_foreign_keys, get_session
 from app.main import app
+
+# Fixed "today" for tests (a Saturday), used as the study day by /time.
+TODAY = date(2026, 11, 7)
 
 
 def _make_engine():
@@ -43,13 +48,29 @@ def session(engine):
 
 @pytest.fixture
 def client(engine):
-    """TestClient whose requests use the test database."""
-
     def _session_override():
         with Session(engine) as db_session:
             yield db_session
 
     app.dependency_overrides[get_session] = _session_override
+    app.dependency_overrides[get_today] = lambda: TODAY
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+
+
+def login_header(client: TestClient, email: str) -> dict[str, str]:
+    """Register a user and return their Authorization header."""
+    password = "TajneHaslo123"
+    client.post(
+        "/api/auth/register",
+        json={"email": email, "name": "Test", "last_name": "User", "password": password},
+    )
+    token = client.post("/api/auth/login", json={"email": email, "password": password})
+    return {"Authorization": f"Bearer {token.json()['access_token']}"}
+
+
+@pytest.fixture
+def auth_client(client):
+    client.headers.update(login_header(client, "anna@example.com"))
+    return client

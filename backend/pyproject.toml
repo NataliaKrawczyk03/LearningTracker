@@ -7,8 +7,12 @@ dependencies = [
     "alembic>=1.20.1",
     "fastapi",
     "psycopg[binary]>=3.3.10",
+    "pwdlib[argon2]>=0.4.2",
     "pydantic-settings",
+    "pydantic[email]>=2.14.1",
+    "pyjwt>=2.15.1",
     "sqlmodel>=0.0.50",
+    "tzdata>=2026.6",
     "uvicorn",
 ]
 
