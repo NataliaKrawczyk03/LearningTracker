@@ -1,10 +1,10 @@
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
+from fastapi import APIRouter, HTTPException, Query, Response, status
 from sqlmodel import Session, select
 
-from app.clock import WARSAW, get_today
+from app.clock import WARSAW, Today
 from app.models import Task, TaskStatus
 from app.routers.lists import get_own_list
 from app.schemas import TaskIn, TaskOut, TaskUpdate, TimeIn
@@ -12,8 +12,6 @@ from app.security import CurrentUser, SessionDep
 from app.study import add_study_minutes
 
 router = APIRouter(prefix="/api/tasks", tags=["tasks"])
-
-Today = Annotated[date, Depends(get_today)]
 
 TASK_NOT_FOUND = "Task not found."
 

@@ -1,12 +1,12 @@
 # LearningTracker API – proposed endpoints
 
-Proposal based on the database structure (`users`, `lists`, `tasks`, `study_days`). All paths use the `/api` prefix.
+Proposal based on the database structure (`users`, `goals`, `entries`, `lists`, `tasks`, `study_days`). All paths use the `/api` prefix.
 
 ## Conventions
 
 - Prefix: `/api`
 - Format: JSON, field names in snake_case.
-- Dates: `YYYY-MM-DD` (`created_at`, `study_date`). Exception: `completed_at` also contains a time, so it is ISO 8601 with the `Europe/Warsaw` offset, e.g. `2026-12-06T18:30:00+01:00`.
+- Dates: `YYYY-MM-DD` (`created_at`, `study_date`, `entry_date`). Exception: `completed_at` also contains a time, so it is ISO 8601 with the `Europe/Warsaw` offset, e.g. `2026-12-06T18:30:00+01:00`.
 - Minutes: always integers.
 - Authentication: `Authorization: Bearer <access_token>` header. Endpoints marked "Auth: yes" return 401 without a valid token.
 - Each user sees only their own resources. A resource belonging to another user returns **404** (we do not reveal that it exists).
@@ -61,6 +61,16 @@ In the descriptions below, 422 only lists what is being validated.
 | POST | `/api/tasks/{task_id}/time` | yes | Add study time |
 | POST | `/api/tasks/{task_id}/complete` | yes | Complete a task |
 | DELETE | `/api/tasks/{task_id}` | yes | Delete a task |
+| GET | `/api/goals` | yes | List the user's goals |
+| POST | `/api/goals` | yes | Create a goal |
+| GET | `/api/goals/{goal_id}` | yes | Goal details |
+| PUT | `/api/goals/{goal_id}` | yes | Replace a goal |
+| DELETE | `/api/goals/{goal_id}` | yes | Delete a goal and its entries |
+| GET | `/api/entries` | yes | Entries from a day or a date range |
+| POST | `/api/entries` | yes | Create an entry |
+| GET | `/api/entries/{entry_id}` | yes | Entry details |
+| PUT | `/api/entries/{entry_id}` | yes | Replace an entry |
+| DELETE | `/api/entries/{entry_id}` | yes | Delete an entry |
 | POST | `/api/study-days` | yes | Record today as a study day |
 | GET | `/api/study-days` | yes | Study days in a date range |
 | GET | `/api/study-days/streak` | yes | Current streak |
@@ -173,7 +183,7 @@ Errors:
 
 ### DELETE `/api/users/me`
 
-Auth: yes. Deletes the account together with its lists, tasks and study days (cascade).
+Auth: yes. Deletes the account together with its goals, entries, lists, tasks and study days (cascade).
 
 Response **204** (no body).
 
@@ -476,6 +486,79 @@ Response **204** (no body).
 Errors:
 - **401** `{"detail": "Login required."}`
 - **404** `{"detail": "Task not found."}`
+
+---
+
+## Goals
+
+Goal object:
+
+```json
+{
+  "id": 5,
+  "name": "Discrete maths",
+  "code": "MD",
+  "color": "purple",
+  "daily_minutes": 25,
+  "weekly_minutes": 180,
+  "days": [1, 3, 5],
+  "entry_count": 18
+}
+```
+
+`days` are the weekdays the goal is planned for: 0 = Monday … 6 = Sunday, saved sorted and without repeats. `entry_count` is computed, not a column.
+
+Every endpoint below also returns **401** `{"detail": "Login required."}` without a valid token.
+
+| Method and path | Success | Errors |
+|---|---|---|
+| GET `/api/goals` | **200** array of goals, oldest first | – |
+| POST `/api/goals` | **201** goal object | 409, 422 |
+| GET `/api/goals/{goal_id}` | **200** goal object | 404 |
+| PUT `/api/goals/{goal_id}` | **200** goal object | 404, 409, 422 |
+| DELETE `/api/goals/{goal_id}` | **204**, also deletes the goal's entries | 404 |
+
+POST and PUT body: the goal object without `id` and `entry_count`, all fields required (PUT replaces the whole goal).
+
+- **404** `{"detail": "Goal not found."}`
+- **409** `{"detail": "A goal with this name already exists."}` – names are unique per user.
+- **422** – `name` 1–60 characters, `code` 1–3 characters, `color` one of `green`, `blue`, `yellow`, `pink`, `purple`, `daily_minutes` 1–1440, `weekly_minutes` 1–10080 and not lower than `daily_minutes`, `days` at least one day from 0 to 6.
+
+---
+
+## Entries
+
+An entry means "on this day I studied this goal for this many minutes". Entry object:
+
+```json
+{
+  "id": 41,
+  "goal_id": 5,
+  "entry_date": "2026-12-11",
+  "minutes": 45,
+  "note": "chapter 3"
+}
+```
+
+Every endpoint below also returns **401** `{"detail": "Login required."}` without a valid token.
+
+| Method and path | Success | Errors |
+|---|---|---|
+| GET `/api/entries` | **200** array of entries | 400, 422 |
+| POST `/api/entries` | **201** entry object | 400, 422 |
+| GET `/api/entries/{entry_id}` | **200** entry object | 404 |
+| PUT `/api/entries/{entry_id}` | **200** entry object | 400, 404, 422 |
+| DELETE `/api/entries/{entry_id}` | **204** | 404 |
+
+GET `/api/entries` needs either `date=2026-12-11` or both `from=2026-12-01&to=2026-12-31` (inclusive). `goal_id` is an optional extra filter. Results are sorted by `entry_date`, then `id`.
+
+POST and PUT body: the entry object without `id`. `note` is optional and defaults to an empty string.
+
+- **400** `{"detail": "Provide either date or both from and to."}`
+- **400** `{"detail": "from cannot be later than to."}`
+- **400** `{"detail": "This goal does not exist."}` – `goal_id` is missing from the database or belongs to someone else.
+- **404** `{"detail": "Entry not found."}`
+- **422** – `entry_date` in the future (today in `Europe/Warsaw`) or in the wrong format, `minutes` outside 1–600, `note` longer than 500 characters.
 
 ---
 

@@ -7,6 +7,7 @@ from datetime import UTC, date, datetime
 from enum import StrEnum
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     CheckConstraint,
     Column,
@@ -14,6 +15,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    String,
     Text,
     UniqueConstraint,
     text,
@@ -134,3 +136,54 @@ class StudyDay(SQLModel, table=True):
     minutes: int = Field(
         default=0, sa_column=Column(Integer, nullable=False, default=0, server_default="0")
     )
+
+
+class GoalColor(StrEnum):
+    green = "green"
+    blue = "blue"
+    yellow = "yellow"
+    pink = "pink"
+    purple = "purple"
+
+
+class Goal(SQLModel, table=True):
+    __tablename__ = "goals"
+    __table_args__ = (
+        CheckConstraint("daily_minutes > 0", name="goals_daily_minutes_check"),
+        CheckConstraint("weekly_minutes > 0", name="goals_weekly_minutes_check"),
+        CheckConstraint(
+            "color IN ('green', 'blue', 'yellow', 'pink', 'purple')", name="goals_color_check"
+        ),
+    )
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(sa_column=_user_fk())
+    name: str = Field(sa_column=Column(Text, nullable=False))
+    code: str = Field(sa_column=Column(String(3), nullable=False))
+    color: str = Field(sa_column=Column(Text, nullable=False))
+    daily_minutes: int
+    weekly_minutes: int
+    # 0 = Monday ... 6 = Sunday. JSON because SQLite (local, tests) has no array type.
+    days: list[int] = Field(
+        default_factory=lambda: list(range(7)),
+        sa_column=Column(JSON, nullable=False, server_default="[0, 1, 2, 3, 4, 5, 6]"),
+    )
+    created_at: datetime = Field(default_factory=_now, sa_column=_created_at())
+
+
+class Entry(SQLModel, table=True):
+    __tablename__ = "entries"
+    __table_args__ = (
+        CheckConstraint("minutes BETWEEN 1 AND 600", name="entries_minutes_check"),
+        CheckConstraint("length(note) <= 500", name="entries_note_check"),
+        Index("entries_user_date", "user_id", "entry_date"),
+    )
+
+    id: int | None = Field(default=None, primary_key=True)
+    user_id: int = Field(sa_column=_user_fk())
+    goal_id: int = Field(
+        sa_column=Column(Integer, ForeignKey("goals.id", ondelete="CASCADE"), nullable=False)
+    )
+    entry_date: date
+    minutes: int
+    note: str = Field(default="", sa_column=Column(Text, nullable=False, server_default=""))

@@ -3,15 +3,28 @@
 from datetime import date, datetime
 from typing import Annotated, ClassVar
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    StringConstraints,
+    ValidationInfo,
+    field_validator,
+    model_validator,
+)
+from pydantic_core import PydanticCustomError
 
-from app.models import TaskStatus
+from app.models import GoalColor, TaskStatus
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
 DailyGoal = Annotated[int, Field(ge=1, le=1440)]
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 Description = Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)]
 PlannedMinutes = Annotated[int, Field(ge=0, le=100_000)]
+GoalName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
+GoalCode = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=3)]
+Weekday = Annotated[int, Field(ge=0, le=6)]
 
 
 class PatchModel(BaseModel):
@@ -113,3 +126,52 @@ class TaskOut(BaseModel):
 
 class TimeIn(BaseModel):
     minutes: int = Field(gt=0)
+
+
+class GoalIn(BaseModel):
+    name: GoalName
+    code: GoalCode
+    color: GoalColor
+    daily_minutes: int = Field(ge=1, le=1440)
+    weekly_minutes: int = Field(ge=1, le=10_080)
+    days: list[Weekday] = Field(min_length=1)
+
+    @field_validator("weekly_minutes")
+    @classmethod
+    def _weekly_covers_daily(cls, weekly: int, info: ValidationInfo) -> int:
+        if weekly < info.data.get("daily_minutes", 0):
+            raise PydanticCustomError(
+                "weekly_below_daily", "Weekly minutes cannot be lower than daily minutes."
+            )
+        return weekly
+
+    @field_validator("days")
+    @classmethod
+    def _unique_sorted_days(cls, days: list[int]) -> list[int]:
+        return sorted(set(days))
+
+
+class GoalOut(BaseModel):
+    id: int
+    name: str
+    code: str
+    color: GoalColor
+    daily_minutes: int
+    weekly_minutes: int
+    days: list[int]
+    entry_count: int
+
+
+class EntryIn(BaseModel):
+    goal_id: int
+    entry_date: date
+    minutes: int = Field(ge=1, le=600)
+    note: str = Field(default="", max_length=500)
+
+
+class EntryOut(BaseModel):
+    id: int
+    goal_id: int
+    entry_date: date
+    minutes: int
+    note: str

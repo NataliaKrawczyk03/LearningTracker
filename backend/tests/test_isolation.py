@@ -1,5 +1,7 @@
 """User B can't see or change user A's data; every /api route except auth needs a token."""
 
+import re
+
 import pytest
 from conftest import login_header
 from sqlmodel import select
@@ -77,6 +79,43 @@ def test_study_minutes_belong_only_to_their_owner(client, a_and_b, session):
     assert minutes == [5, 50]  # one day each, not merged across users
 
 
+def test_b_cannot_touch_goals_or_entries_of_a(client):
+    alice = login_header(client, "alice@example.com")
+    bob = login_header(client, "bob@example.com")
+    goal = {
+        "name": "SQL",
+        "code": "SQL",
+        "color": "blue",
+        "daily_minutes": 20,
+        "weekly_minutes": 120,
+        "days": [0],
+    }
+    goal_id = client.post("/api/goals", json=goal, headers=alice).json()["id"]
+    bob_goal_id = client.post("/api/goals", json=goal, headers=bob).json()["id"]
+    entry = {"goal_id": goal_id, "entry_date": "2026-11-07", "minutes": 30, "note": ""}
+    entry_id = client.post("/api/entries", json=entry, headers=alice).json()["id"]
+
+    goal_url, entry_url = f"/api/goals/{goal_id}", f"/api/entries/{entry_id}"
+    bob_entry = entry | {"goal_id": bob_goal_id}
+    for method, url, body in (
+        ("GET", goal_url, None),
+        ("PUT", goal_url, goal),
+        ("DELETE", goal_url, None),
+        ("GET", entry_url, None),
+        ("PUT", entry_url, bob_entry),
+        ("DELETE", entry_url, None),
+    ):
+        assert client.request(method, url, json=body, headers=bob).status_code == 404
+    assert client.post("/api/entries", json=entry, headers=bob).status_code == 400
+
+    assert [item["id"] for item in client.get("/api/goals", headers=bob).json()] == [bob_goal_id]
+    day = {"date": "2026-11-07"}
+    assert client.get("/api/entries", params=day, headers=bob).json() == []
+    assert client.get("/api/entries", params=day, headers=alice).json() == [
+        entry | {"id": entry_id}
+    ]
+
+
 # Taken from OpenAPI so new routes are covered automatically.
 PROTECTED = [
     (method.upper(), path)
@@ -87,12 +126,12 @@ PROTECTED = [
 
 
 def test_route_list_is_complete():
-    assert len(PROTECTED) == 15
+    assert len(PROTECTED) == 25
 
 
 @pytest.mark.parametrize(("method", "path"), PROTECTED)
 def test_every_api_route_requires_token(client, method, path):
-    url = path.replace("{list_id}", "1").replace("{task_id}", "1")
+    url = re.sub(r"\{\w+\}", "1", path)
     response = client.request(method, url)
     assert response.status_code == 401
     assert response.json() == {"detail": "Login required."}
